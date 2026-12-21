@@ -1,0 +1,26 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/bareback-core",
+    "crates/bareback-store",
+    "crates/bareback-mcp",
+    "crates/bareback-skills",
+    "crates/bareback-sched",
+    "crates/bareback-agents",
+    "crates/bareback-anthropic",
+    "crates/bareback-cli",
+]
+
+[workspace.package]
+edition = "2024"
+license = "MIT"
+version = "0.1.0"
+rust-version = "1.94.1"
+
+[workspace.dependencies]
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+sha2 = "0.10"
+
+[profile.release]
+opt-level = 2

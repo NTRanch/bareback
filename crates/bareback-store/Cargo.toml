@@ -1,0 +1,12 @@
+[package]
+name = "bareback-store"
+edition.workspace = true
+license.workspace = true
+version.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha2 = { workspace = true }
+bareback-core = { path = "../bareback-core" }
