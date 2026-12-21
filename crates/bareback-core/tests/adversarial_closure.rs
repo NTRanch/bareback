@@ -246,9 +246,11 @@ fn input_hash_drift_blocks_stage_exit() {
 }
 
 #[test]
-fn seeded_backlog_shape_after_loop_iteration_1() {
+fn seeded_backlog_shape_after_loop_iteration_2() {
     // Iteration 1 (2026-12-20): BB-S3-REF addressed by the 0.551
     // adaptation landing; BB-S5 (stale primo registry copy) added.
+    // Iteration 2 (2026-12-20): BB-S5 addressed by the hash-verified
+    // registry sync (Pax ruling 5).
     let backlog = seeded_backlog();
     assert_eq!(backlog.len(), 5);
     assert_eq!(seeded_active_count(), 2);
@@ -270,7 +272,13 @@ fn seeded_backlog_shape_after_loop_iteration_1() {
         let rec = backlog.iter().find(|b| b.id == active).unwrap();
         assert!(rec.addressed_by.is_none(), "{active} is still open");
     }
-    assert!(backlog.iter().any(|b| b.id == "BB-S5"));
+    let s5 = backlog.iter().find(|b| b.id == "BB-S5").unwrap();
+    assert!(
+        s5.addressed_by
+            .as_deref()
+            .is_some_and(|by| by.contains("8c19fdac")),
+        "BB-S5 must name its sync hash: {s5:?}"
+    );
     let keys: Vec<&str> = backlog.iter().map(|b| b.recurrence_key.as_str()).collect();
     let mut dedup = keys.clone();
     dedup.sort_unstable();
@@ -307,8 +315,10 @@ fn custom_subclass_of_a_sex_class_reconciled_without_handoff_is_refused() {
 #[test]
 fn custom_subclass_of_a_sex_class_with_a_handoff_passes_the_structural_gate() {
     // The missing-hand-off defect must not fire once a hand-off is
-    // named. (Which kinds are admissible for subclasses is a
-    // separate ruling; iteration 1 enforces presence.)
+    // named. (Iteration 1 enforced presence; iteration 2 adds kind
+    // inheritance — this case names the parent's own kind, a
+    // DialogueSurface for a sex_dialogue subclass, so it passes
+    // under both rules.)
     let subclass = ArtefactClass::Custom("sex_dialogue_extended".to_owned());
     assert!(subclass.is_sex_content_class());
     let mut run = fully_reconciled_run();
@@ -338,4 +348,169 @@ fn generic_prefixed_custom_class_is_not_sex_content() {
     }
     // And an unrelated Custom name is untouched by the rule.
     assert!(!ArtefactClass::Custom("unity.shader_graph".to_owned()).is_sex_content_class());
+}
+
+#[test]
+fn custom_subclass_inherits_the_parents_handoff_kinds() {
+    // Loop iteration 2 (Pax ruling 1, 2026-12-20): kind
+    // inheritance. A subclass of sex_act_animations reconciled
+    // through an audio surface — presence satisfied, kind wrong —
+    // must fire SexClassWrongHandoff; the parent's own kind passes.
+    let subclass = ArtefactClass::Custom("sex_act_animations.hypnosis_variant".to_owned());
+    let mut run = fully_reconciled_run();
+    run.census.set(
+        subclass.clone(),
+        reconciled_record(
+            ClassState::Adapted,
+            Some(HandoffTarget::AudioSurface {
+                surface: "fathom".to_owned(),
+            }),
+        ),
+    );
+    match decide_closure(&run) {
+        GateDecision::Refuse { reasons } => assert!(
+            reasons.iter().any(|r| matches!(
+                r,
+                GateRefusal::SexClassWrongHandoff { class } if *class == subclass
+            )),
+            "{reasons:?}"
+        ),
+        GateDecision::Allow => panic!("audio hand-off for an animations subclass must refuse"),
+    }
+    let mut run = fully_reconciled_run();
+    run.census.set(
+        subclass,
+        reconciled_record(
+            ClassState::Adapted,
+            Some(HandoffTarget::EngineAnimation {
+                engine: "torogao".to_owned(),
+            }),
+        ),
+    );
+    assert!(run.close().is_allow());
+}
+
+#[test]
+fn mechanics_subclass_inherits_mechanics_specification_kinds() {
+    // sex_act_mechanics.<aspect> inherits the mechanics kinds:
+    // an engine-animation hand-off refuses, a mechanics
+    // specification passes.
+    let subclass = ArtefactClass::Custom("sex_act_mechanics.hypnosis_variant".to_owned());
+    assert_eq!(
+        subclass.taxonomy_parent(),
+        Some(ArtefactClass::SexActMechanics)
+    );
+    let mut run = fully_reconciled_run();
+    run.census.set(
+        subclass.clone(),
+        reconciled_record(
+            ClassState::Adapted,
+            Some(HandoffTarget::EngineAnimation {
+                engine: "torogao".to_owned(),
+            }),
+        ),
+    );
+    match decide_closure(&run) {
+        GateDecision::Refuse { reasons } => assert!(
+            reasons.iter().any(|r| matches!(
+                r,
+                GateRefusal::SexClassWrongHandoff { class } if *class == subclass
+            )),
+            "{reasons:?}"
+        ),
+        GateDecision::Allow => panic!("animation hand-off for a mechanics subclass must refuse"),
+    }
+    let mut run = fully_reconciled_run();
+    run.census.set(
+        subclass,
+        reconciled_record(
+            ClassState::Adapted,
+            Some(HandoffTarget::MechanicsSpecification {
+                home: "bareback-specs".to_owned(),
+            }),
+        ),
+    );
+    assert!(run.close().is_allow());
+}
+
+#[test]
+fn deepest_taxonomy_parent_wins_for_kind_inheritance() {
+    // The longest matching parent name resolves: a vaginal-orgasm
+    // aspect is judged by the sub-class, an exact-name Custom is
+    // judged as the class itself, and the iteration-2
+    // representation families resolve to no parent at all.
+    let deep = ArtefactClass::Custom("sex_act_mechanics.orgasm.vaginal.milk_pump".to_owned());
+    assert_eq!(
+        deep.taxonomy_parent(),
+        Some(ArtefactClass::SexActMechanicsVaginalOrgasm)
+    );
+    let exact = ArtefactClass::Custom("sex_act_animations".to_owned());
+    assert_eq!(
+        exact.taxonomy_parent(),
+        Some(ArtefactClass::SexActAnimations)
+    );
+    assert_eq!(
+        ArtefactClass::Custom("shaders.unity".to_owned()).taxonomy_parent(),
+        None
+    );
+    assert_eq!(
+        ArtefactClass::Custom("animation_model.pgmmv_keyframe_interp".to_owned()).taxonomy_parent(),
+        None
+    );
+}
+
+#[test]
+fn underscore_subclass_inherits_kinds_too() {
+    // The `<name>_` prefix form inherits kinds exactly like the
+    // dotted form (iteration 1 walked world_creation_2 as sex
+    // content; iteration 2 holds it to world-building kinds).
+    let subclass = ArtefactClass::Custom("world_creation_2".to_owned());
+    assert_eq!(
+        subclass.taxonomy_parent(),
+        Some(ArtefactClass::WorldCreation)
+    );
+    let mut run = fully_reconciled_run();
+    run.census.set(
+        subclass.clone(),
+        reconciled_record(
+            ClassState::Adapted,
+            Some(HandoffTarget::AudioSurface {
+                surface: "fathom".to_owned(),
+            }),
+        ),
+    );
+    assert!(!run.close().is_allow());
+    let mut run = fully_reconciled_run();
+    run.census.set(
+        subclass,
+        reconciled_record(
+            ClassState::Adapted,
+            Some(HandoffTarget::WorldBuilding {
+                home: "torogao".to_owned(),
+            }),
+        ),
+    );
+    assert!(run.close().is_allow());
+}
+
+#[test]
+fn new_subclass_families_carry_no_invented_handoff_discipline() {
+    // Iteration 2 seeds animation_model.<family> and
+    // shaders.<engine> as representation subclasses (Pax rulings
+    // 2 and 3): neither is taxonomy-derived, so no hand-off is
+    // demanded and no kind discipline is invented for them.
+    for name in [
+        "animation_model.pgmmv_keyframe_interp",
+        "animation_model.gamemaker_sprite_frames",
+        "shaders.unity",
+        "shaders.gamemaker",
+    ] {
+        let class = ArtefactClass::Custom(name.to_owned());
+        assert!(!class.is_sex_content_class(), "{name}");
+        assert!(class.taxonomy_parent().is_none(), "{name}");
+        let mut run = fully_reconciled_run();
+        run.census
+            .set(class, reconciled_record(ClassState::Adapted, None));
+        assert!(run.close().is_allow(), "{name} must not demand a hand-off");
+    }
 }

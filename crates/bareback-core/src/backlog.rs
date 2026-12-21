@@ -9,7 +9,8 @@
 //! (torogao `d2038c3`, 2026-12-20); the record is kept so the
 //! recurrence key stays addressable. S-5 is a premise defect found
 //! by the loop's own grill (2026-12-20): a stale registry copy on
-//! the serving side.
+//! the serving side — cured by a hash-verified registry sync in
+//! loop iteration 2 (2026-12-20).
 
 use serde::{Deserialize, Serialize};
 
@@ -86,7 +87,7 @@ pub fn seeded_backlog() -> Vec<BlockerRecord> {
             BlockerClass::LandingQueue,
             BacklogDisposition::Active,
             "availability|landing-queue|deployed-card-absent",
-            "20 gated fathom rungs exist only on unpushed branches and are absent from the deployed server's card (probed by name against fathom 0.9.12, gap register re-derived 2026-12-20: census_cpk, census_efkefc, census_playmaker_fsm, census_ruby_marshal, census_rpgmaker_data, decrypt_pgmmv_enc, write_unreal_pak, census_swf, census_sevenz_archive, census_wolf_project, census_gamemaker_yyc, census_maya_ascii, census_blend_model, census_framework_db, census_hxcpp_binary, census_mp4_header, census_animator_graph_packed, produce_il2cpp_index, census_inmin_archive, extract_inmin_archive); rung plans must pass the deployed-card availability gate, and the landings need a queue with an owner.",
+            "20 gated fathom rungs exist only on unpushed branches and are absent from the deployed server's card (probed by name against fathom 0.9.12, gap register re-derived 2026-12-20: census_cpk, census_efkefc, census_playmaker_fsm, census_ruby_marshal, census_rpgmaker_data, decrypt_pgmmv_enc, write_unreal_pak, census_swf, census_sevenz_archive, census_wolf_project, census_gamemaker_yyc, census_maya_ascii, census_blend_model, census_framework_db, census_hxcpp_binary, census_mp4_header, census_animator_graph_packed, produce_il2cpp_index, census_inmin_archive, extract_inmin_archive); rung plans must pass the deployed-card availability gate, and the landings need a queue with an owner. Currency (loop iteration 2, 2026-12-20): a P1 consolidation branch (local p1-merge-main, unlanded) now carries adjacent landings — the decrypt_pgmmv_resources verb, extract_rpgmaker_mz_data, the fathom-crypto crate, the Yusha tools fold — none of which is one of the 20 named rungs; the pgmmv_enc module merge was reverted on that branch, so decrypt_pgmmv_enc remains unresolved even there. Fathom main has since gained the four shader rungs (da84dcf, 328 tools) while the deployed card remains 0.9.12 / 324, so the count against the deployed card stands at 20.",
         ),
         BlockerRecord::new(
             "BB-S4",
@@ -121,7 +122,10 @@ pub fn seeded_backlog() -> Vec<BlockerRecord> {
             BlockerClass::Premise,
             BacklogDisposition::Reference,
             "skills|premise|primo-registry-copy-stale",
-            "Reference only: the primo copy of the skill-trust registry (primo ~/.local/share/skills/fleet-skill-trust-record/registry.json) holds 663 skills (next_id SK-664, updated 2026-12-20T21:13:33Z), 20 behind the hatch registry of record (683 skills, updated 2026-12-21T05:16:37Z). The five pixel skill trees were synced to primo by the gauge-adoption act; the registry file was not. Owned by the skill programme's sync discipline; anything resolving skills primo-side reads the stale registry until it is synced.",
+            "Reference only, addressed: the primo copy of the skill-trust registry (primo ~/.local/share/skills/fleet-skill-trust-record/registry.json) held 663 skills (next_id SK-664, updated 2026-12-20T21:13:33Z), 20 behind the hatch registry of record. Cured in loop iteration 2 (2026-12-20, Pax ruling 5) by a verified-transfer sync of the registry file: both copies now read 685 skills (next_id SK-687, updated 2026-12-21T06:27:04Z), sha256 8c19fdac5048bc220a2a852d3562985477d3f0e2b36f1fc0a9b26951ece26bd1 identical on both sides. The 683-to-685 growth since iteration 1 reconciles as +SK-0685/+SK-0686 (the shader programme's two skills). Kept so the recurrence key stays addressable; fresh drift between the copies reopens it.",
+        )
+        .addressed(
+            "loop iteration 2 registry sync (2026-12-20): verified-transfer, sha256 8c19fdac on both copies, 685 skills / next_id SK-687",
         ),
     ]
 }

@@ -168,28 +168,47 @@ impl ArtefactClass {
             | ArtefactClass::Data
             | ArtefactClass::Assets
             | ArtefactClass::RuntimeSemantics => false,
-            ArtefactClass::Custom(name) => {
-                // A subclass named after a named sex-content class
-                // (equal, or `<name>.` / `<name>_` prefixed) inherits
-                // that class's hand-off discipline: taxonomy-derived
-                // subclasses do not escape it by being `Custom`.
-                // (Loop iteration 1, 2026-12-20.)
-                ArtefactClass::MANDATORY.iter().any(|parent| {
-                    let parent_name = parent.name();
-                    !matches!(
-                        parent,
-                        ArtefactClass::Code
-                            | ArtefactClass::Data
-                            | ArtefactClass::Assets
-                            | ArtefactClass::RuntimeSemantics
-                            | ArtefactClass::Custom(_)
-                    ) && (name == &parent_name
-                        || name.starts_with(&format!("{parent_name}."))
-                        || name.starts_with(&format!("{parent_name}_")))
-                })
-            }
+            ArtefactClass::Custom(_) => self.taxonomy_parent().is_some(),
             _ => true,
         }
+    }
+
+    /// The named sex-content class a `Custom` subclass derives
+    /// from, if any: the mandatory sex-content class whose name
+    /// equals the subclass name or prefixes it (`<name>.` /
+    /// `<name>_` joined). The longest matching parent name wins,
+    /// so `sex_act_mechanics.orgasm.vaginal.<aspect>` resolves to
+    /// the vaginal-orgasm sub-class, not to `sex_act_mechanics`
+    /// itself. Generic-bucket parents (code / data / assets /
+    /// runtime_semantics) never resolve: their subclasses stay
+    /// generic. (Loop iteration 1 established the prefix rule;
+    /// iteration 2 exposes the parent so hand-off *kinds* can
+    /// inherit — Pax ruling 2026-12-20.)
+    #[must_use]
+    pub fn taxonomy_parent(&self) -> Option<ArtefactClass> {
+        let ArtefactClass::Custom(name) = self else {
+            return None;
+        };
+        ArtefactClass::MANDATORY
+            .iter()
+            .filter(|parent| {
+                !matches!(
+                    parent,
+                    ArtefactClass::Code
+                        | ArtefactClass::Data
+                        | ArtefactClass::Assets
+                        | ArtefactClass::RuntimeSemantics
+                        | ArtefactClass::Custom(_)
+                )
+            })
+            .filter(|parent| {
+                let parent_name = parent.name();
+                name == &parent_name
+                    || name.starts_with(&format!("{parent_name}."))
+                    || name.starts_with(&format!("{parent_name}_"))
+            })
+            .max_by_key(|parent| parent.name().len())
+            .cloned()
     }
 
     /// Whether this class is one of the named mechanics sub-classes.
@@ -279,8 +298,23 @@ pub enum HandoffTarget {
 
 impl HandoffTarget {
     /// Whether this target is an admissible hand-off for the class.
+    /// A taxonomy-derived `Custom` subclass is judged by its parent
+    /// class's admissible kinds (kind inheritance — loop iteration
+    /// 2, Pax ruling 2026-12-20): presence of a hand-off is not
+    /// enough when the kind belongs to a different discipline.
     #[must_use]
     pub fn fits(&self, class: &ArtefactClass) -> bool {
+        let parent;
+        let class = match class {
+            ArtefactClass::Custom(_) => match class.taxonomy_parent() {
+                Some(resolved) => {
+                    parent = resolved;
+                    &parent
+                }
+                None => class,
+            },
+            _ => class,
+        };
         let via_skill_or_proposal = matches!(
             self,
             HandoffTarget::Skill { .. } | HandoffTarget::McpUpdateProposal { .. }
