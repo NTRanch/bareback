@@ -24,6 +24,17 @@
 //! foot counter-translation, pose-layer clearance), and the MAP's
 //! per-region classes ride as `Custom` subclasses of the nine named
 //! classes (families tabulated in `docs/character-profile.md`).
+//!
+//! The parameter vocabulary itself is versioned seed data (design
+//! note §9.2, ruled 2026-12-20): `docs/character-parameters.md` in
+//! this repo and [`ANATOMY_SEED_PARAMETERS`] /
+//! [`ANATOMY_SEED_COUPLINGS`] below are two copies of one list,
+//! welded by a consistency test. Censuses are constructed against
+//! the seed ([`AnatomyParameterCensus::seeded`]), and the gates
+//! refuse anything outside it: unknown names, shapes that
+//! contradict the seed, unknown couplings, and — once the anatomy
+//! class is claimed reconciled — any missing seed parameter of a
+//! family the census claims.
 
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -385,6 +396,849 @@ impl AnatomyParameterCensus {
     }
 }
 
+/// One entry of the versioned anatomy seed list (design note
+/// §9.2, ruled 2026-12-20): a parameter name in the vocabulary,
+/// the family it belongs to, and the shape (kind / range /
+/// neutral) a census record must carry to speak it. The auditable
+/// copy of this list is `docs/character-parameters.md`; a
+/// consistency test reads both and fails on drift.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct AnatomySeedParameter {
+    pub name: &'static str,
+    pub family: &'static str,
+    pub kind: AnatomyParameterKind,
+    pub range: Option<(f64, f64)>,
+    pub neutral: Option<f64>,
+}
+
+impl AnatomySeedParameter {
+    /// This seed entry as an unreconciled census record.
+    #[must_use]
+    pub fn to_record(&self) -> ParameterRecord {
+        ParameterRecord {
+            parameter: AnatomyParameter {
+                name: self.name.to_owned(),
+                kind: self.kind,
+                range: self.range,
+                neutral: self.neutral,
+            },
+            state: ClassState::Unseen,
+            evidence_digests: Vec::new(),
+        }
+    }
+}
+
+/// One seeded coupling: a named guard, the seed parameters it
+/// couples, and its rule. The census's own [`AnatomyCoupling`]
+/// records carry the same name and parameter vocabulary.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct AnatomySeedCoupling {
+    pub name: &'static str,
+    pub parameters: &'static [&'static str],
+    pub rule: &'static str,
+}
+
+/// The seed entry for a parameter name, if the name is in the
+/// vocabulary.
+#[must_use]
+pub fn anatomy_seed_parameter(name: &str) -> Option<&'static AnatomySeedParameter> {
+    ANATOMY_SEED_PARAMETERS
+        .iter()
+        .find(|seed| seed.name == name)
+}
+
+/// The versioned anatomy seed list, seed version 1 (2026-12-20).
+/// Mirror of `docs/character-parameters.md` — change both in the
+/// same act; the consistency test fails otherwise.
+pub const ANATOMY_SEED_PARAMETERS: &[AnatomySeedParameter] = &[
+    AnatomySeedParameter {
+        name: "height",
+        family: "momentum",
+        kind: AnatomyParameterKind::Scalar,
+        range: Some((145.0, 210.0)),
+        neutral: Some(173.0),
+    },
+    AnatomySeedParameter {
+        name: "frame",
+        family: "momentum",
+        kind: AnatomyParameterKind::Scalar,
+        range: Some((-100.0, 100.0)),
+        neutral: Some(0.0),
+    },
+    AnatomySeedParameter {
+        name: "fullness",
+        family: "momentum",
+        kind: AnatomyParameterKind::Scalar,
+        range: Some((-100.0, 100.0)),
+        neutral: Some(0.0),
+    },
+    AnatomySeedParameter {
+        name: "muscle",
+        family: "momentum",
+        kind: AnatomyParameterKind::Scalar,
+        range: Some((-100.0, 100.0)),
+        neutral: Some(0.0),
+    },
+    AnatomySeedParameter {
+        name: "shoulders",
+        family: "momentum",
+        kind: AnatomyParameterKind::Scalar,
+        range: Some((-100.0, 100.0)),
+        neutral: Some(0.0),
+    },
+    AnatomySeedParameter {
+        name: "chest",
+        family: "momentum",
+        kind: AnatomyParameterKind::Scalar,
+        range: Some((-100.0, 100.0)),
+        neutral: Some(0.0),
+    },
+    AnatomySeedParameter {
+        name: "bust",
+        family: "momentum",
+        kind: AnatomyParameterKind::Scalar,
+        range: Some((-100.0, 100.0)),
+        neutral: Some(0.0),
+    },
+    AnatomySeedParameter {
+        name: "waist",
+        family: "momentum",
+        kind: AnatomyParameterKind::Scalar,
+        range: Some((-100.0, 100.0)),
+        neutral: Some(0.0),
+    },
+    AnatomySeedParameter {
+        name: "hips",
+        family: "momentum",
+        kind: AnatomyParameterKind::Scalar,
+        range: Some((-100.0, 100.0)),
+        neutral: Some(0.0),
+    },
+    AnatomySeedParameter {
+        name: "seat",
+        family: "momentum",
+        kind: AnatomyParameterKind::Scalar,
+        range: Some((-100.0, 100.0)),
+        neutral: Some(0.0),
+    },
+    AnatomySeedParameter {
+        name: "depth",
+        family: "momentum",
+        kind: AnatomyParameterKind::Scalar,
+        range: Some((-100.0, 100.0)),
+        neutral: Some(0.0),
+    },
+    AnatomySeedParameter {
+        name: "torsoLength",
+        family: "momentum",
+        kind: AnatomyParameterKind::Scalar,
+        range: Some((-100.0, 100.0)),
+        neutral: Some(0.0),
+    },
+    AnatomySeedParameter {
+        name: "legLength",
+        family: "momentum",
+        kind: AnatomyParameterKind::Scalar,
+        range: Some((-100.0, 100.0)),
+        neutral: Some(0.0),
+    },
+    AnatomySeedParameter {
+        name: "thighLength",
+        family: "momentum",
+        kind: AnatomyParameterKind::Scalar,
+        range: Some((-100.0, 100.0)),
+        neutral: Some(0.0),
+    },
+    AnatomySeedParameter {
+        name: "thighs",
+        family: "momentum",
+        kind: AnatomyParameterKind::Scalar,
+        range: Some((-100.0, 100.0)),
+        neutral: Some(0.0),
+    },
+    AnatomySeedParameter {
+        name: "knees",
+        family: "momentum",
+        kind: AnatomyParameterKind::Scalar,
+        range: Some((-100.0, 100.0)),
+        neutral: Some(0.0),
+    },
+    AnatomySeedParameter {
+        name: "calves",
+        family: "momentum",
+        kind: AnatomyParameterKind::Scalar,
+        range: Some((-100.0, 100.0)),
+        neutral: Some(0.0),
+    },
+    AnatomySeedParameter {
+        name: "ankles",
+        family: "momentum",
+        kind: AnatomyParameterKind::Scalar,
+        range: Some((-100.0, 100.0)),
+        neutral: Some(0.0),
+    },
+    AnatomySeedParameter {
+        name: "footLength",
+        family: "momentum",
+        kind: AnatomyParameterKind::Scalar,
+        range: Some((-100.0, 100.0)),
+        neutral: Some(0.0),
+    },
+    AnatomySeedParameter {
+        name: "footWidth",
+        family: "momentum",
+        kind: AnatomyParameterKind::Scalar,
+        range: Some((-100.0, 100.0)),
+        neutral: Some(0.0),
+    },
+    AnatomySeedParameter {
+        name: "arch",
+        family: "momentum",
+        kind: AnatomyParameterKind::Scalar,
+        range: Some((-100.0, 100.0)),
+        neutral: Some(0.0),
+    },
+    AnatomySeedParameter {
+        name: "armLength",
+        family: "momentum",
+        kind: AnatomyParameterKind::Scalar,
+        range: Some((-100.0, 100.0)),
+        neutral: Some(0.0),
+    },
+    AnatomySeedParameter {
+        name: "upperArms",
+        family: "momentum",
+        kind: AnatomyParameterKind::Scalar,
+        range: Some((-100.0, 100.0)),
+        neutral: Some(0.0),
+    },
+    AnatomySeedParameter {
+        name: "forearms",
+        family: "momentum",
+        kind: AnatomyParameterKind::Scalar,
+        range: Some((-100.0, 100.0)),
+        neutral: Some(0.0),
+    },
+    AnatomySeedParameter {
+        name: "wrists",
+        family: "momentum",
+        kind: AnatomyParameterKind::Scalar,
+        range: Some((-100.0, 100.0)),
+        neutral: Some(0.0),
+    },
+    AnatomySeedParameter {
+        name: "handSize",
+        family: "momentum",
+        kind: AnatomyParameterKind::Scalar,
+        range: Some((-100.0, 100.0)),
+        neutral: Some(0.0),
+    },
+    AnatomySeedParameter {
+        name: "neckLength",
+        family: "momentum",
+        kind: AnatomyParameterKind::Scalar,
+        range: Some((-100.0, 100.0)),
+        neutral: Some(0.0),
+    },
+    AnatomySeedParameter {
+        name: "neckWidth",
+        family: "momentum",
+        kind: AnatomyParameterKind::Scalar,
+        range: Some((-100.0, 100.0)),
+        neutral: Some(0.0),
+    },
+    AnatomySeedParameter {
+        name: "headSize",
+        family: "momentum",
+        kind: AnatomyParameterKind::Scalar,
+        range: Some((-100.0, 100.0)),
+        neutral: Some(0.0),
+    },
+    AnatomySeedParameter {
+        name: "pb_areola_diameter",
+        family: "pb",
+        kind: AnatomyParameterKind::UnitInterval,
+        range: Some((0.0, 1.0)),
+        neutral: Some(0.4),
+    },
+    AnatomySeedParameter {
+        name: "pb_belly",
+        family: "pb",
+        kind: AnatomyParameterKind::UnitInterval,
+        range: Some((0.0, 1.0)),
+        neutral: Some(0.3),
+    },
+    AnatomySeedParameter {
+        name: "pb_bust_firmness",
+        family: "pb",
+        kind: AnatomyParameterKind::UnitInterval,
+        range: Some((0.0, 1.0)),
+        neutral: Some(0.5),
+    },
+    AnatomySeedParameter {
+        name: "pb_bust_sag",
+        family: "pb",
+        kind: AnatomyParameterKind::UnitInterval,
+        range: Some((0.0, 1.0)),
+        neutral: Some(0.6666666666666666),
+    },
+    AnatomySeedParameter {
+        name: "pb_bust_size",
+        family: "pb",
+        kind: AnatomyParameterKind::UnitInterval,
+        range: Some((0.0, 1.0)),
+        neutral: Some(0.4),
+    },
+    AnatomySeedParameter {
+        name: "pb_bust_size_ext",
+        family: "pb",
+        kind: AnatomyParameterKind::UnitInterval,
+        range: Some((0.0, 1.0)),
+        neutral: Some(0.0),
+    },
+    AnatomySeedParameter {
+        name: "pb_bust_spread",
+        family: "pb",
+        kind: AnatomyParameterKind::UnitInterval,
+        range: Some((0.0, 1.0)),
+        neutral: Some(0.4444444444444444),
+    },
+    AnatomySeedParameter {
+        name: "pb_glutes_projection",
+        family: "pb",
+        kind: AnatomyParameterKind::UnitInterval,
+        range: Some((0.0, 1.0)),
+        neutral: Some(0.2222222222222222),
+    },
+    AnatomySeedParameter {
+        name: "pb_glutes_size",
+        family: "pb",
+        kind: AnatomyParameterKind::UnitInterval,
+        range: Some((0.0, 1.0)),
+        neutral: Some(0.3333333333333333),
+    },
+    AnatomySeedParameter {
+        name: "pb_height_scale",
+        family: "pb",
+        kind: AnatomyParameterKind::UnitInterval,
+        range: Some((0.0, 1.0)),
+        neutral: Some(0.44),
+    },
+    AnatomySeedParameter {
+        name: "pb_hips_width",
+        family: "pb",
+        kind: AnatomyParameterKind::UnitInterval,
+        range: Some((0.0, 1.0)),
+        neutral: Some(0.5676111280918122),
+    },
+    AnatomySeedParameter {
+        name: "pb_mons",
+        family: "pb",
+        kind: AnatomyParameterKind::UnitInterval,
+        range: Some((0.0, 1.0)),
+        neutral: Some(0.25),
+    },
+    AnatomySeedParameter {
+        name: "pb_nipple_diameter",
+        family: "pb",
+        kind: AnatomyParameterKind::UnitInterval,
+        range: Some((0.0, 1.0)),
+        neutral: Some(0.4),
+    },
+    AnatomySeedParameter {
+        name: "pb_nipple_projection",
+        family: "pb",
+        kind: AnatomyParameterKind::UnitInterval,
+        range: Some((0.0, 1.0)),
+        neutral: Some(0.3),
+    },
+    AnatomySeedParameter {
+        name: "pb_softness_belly",
+        family: "pb",
+        kind: AnatomyParameterKind::UnitInterval,
+        range: Some((0.0, 1.0)),
+        neutral: Some(0.5),
+    },
+    AnatomySeedParameter {
+        name: "pb_softness_bust",
+        family: "pb",
+        kind: AnatomyParameterKind::UnitInterval,
+        range: Some((0.0, 1.0)),
+        neutral: Some(0.5),
+    },
+    AnatomySeedParameter {
+        name: "pb_softness_glutes",
+        family: "pb",
+        kind: AnatomyParameterKind::UnitInterval,
+        range: Some((0.0, 1.0)),
+        neutral: Some(0.5),
+    },
+    AnatomySeedParameter {
+        name: "pb_softness_thighs",
+        family: "pb",
+        kind: AnatomyParameterKind::UnitInterval,
+        range: Some((0.0, 1.0)),
+        neutral: Some(0.5),
+    },
+    AnatomySeedParameter {
+        name: "pb_thigh_girth",
+        family: "pb",
+        kind: AnatomyParameterKind::UnitInterval,
+        range: Some((0.0, 1.0)),
+        neutral: Some(0.36117647058823527),
+    },
+    AnatomySeedParameter {
+        name: "pb_underbust",
+        family: "pb",
+        kind: AnatomyParameterKind::UnitInterval,
+        range: Some((0.0, 1.0)),
+        neutral: Some(0.5),
+    },
+    AnatomySeedParameter {
+        name: "pb_waist_width",
+        family: "pb",
+        kind: AnatomyParameterKind::UnitInterval,
+        range: Some((0.0, 1.0)),
+        neutral: Some(0.40239147345225),
+    },
+    AnatomySeedParameter {
+        name: "moondeep.height",
+        family: "moondeep",
+        kind: AnatomyParameterKind::Scalar,
+        range: None,
+        neutral: None,
+    },
+    AnatomySeedParameter {
+        name: "moondeep.z_scale",
+        family: "moondeep",
+        kind: AnatomyParameterKind::Scalar,
+        range: None,
+        neutral: None,
+    },
+    AnatomySeedParameter {
+        name: "moondeep.radial_scale",
+        family: "moondeep",
+        kind: AnatomyParameterKind::Scalar,
+        range: None,
+        neutral: None,
+    },
+    AnatomySeedParameter {
+        name: "moondeep.head_cap_z",
+        family: "moondeep",
+        kind: AnatomyParameterKind::Scalar,
+        range: None,
+        neutral: None,
+    },
+    AnatomySeedParameter {
+        name: "moondeep.pelvis_cap_z",
+        family: "moondeep",
+        kind: AnatomyParameterKind::Scalar,
+        range: None,
+        neutral: None,
+    },
+    AnatomySeedParameter {
+        name: "moondeep.bust.amp",
+        family: "moondeep",
+        kind: AnatomyParameterKind::Scalar,
+        range: None,
+        neutral: None,
+    },
+    AnatomySeedParameter {
+        name: "moondeep.bust.sigma",
+        family: "moondeep",
+        kind: AnatomyParameterKind::Scalar,
+        range: None,
+        neutral: None,
+    },
+    AnatomySeedParameter {
+        name: "moondeep.bust.z",
+        family: "moondeep",
+        kind: AnatomyParameterKind::Scalar,
+        range: None,
+        neutral: None,
+    },
+    AnatomySeedParameter {
+        name: "moondeep.bust_param.amp_canon",
+        family: "moondeep",
+        kind: AnatomyParameterKind::Scalar,
+        range: None,
+        neutral: Some(0.028),
+    },
+    AnatomySeedParameter {
+        name: "moondeep.bust_param.m_min",
+        family: "moondeep",
+        kind: AnatomyParameterKind::Scalar,
+        range: None,
+        neutral: None,
+    },
+    AnatomySeedParameter {
+        name: "moondeep.bust_param.m_max",
+        family: "moondeep",
+        kind: AnatomyParameterKind::Scalar,
+        range: None,
+        neutral: None,
+    },
+    AnatomySeedParameter {
+        name: "moondeep.face.brow_z",
+        family: "moondeep",
+        kind: AnatomyParameterKind::Scalar,
+        range: None,
+        neutral: None,
+    },
+    AnatomySeedParameter {
+        name: "moondeep.face.eye_x",
+        family: "moondeep",
+        kind: AnatomyParameterKind::Scalar,
+        range: None,
+        neutral: None,
+    },
+    AnatomySeedParameter {
+        name: "moondeep.face.eye_z",
+        family: "moondeep",
+        kind: AnatomyParameterKind::Scalar,
+        range: None,
+        neutral: None,
+    },
+    AnatomySeedParameter {
+        name: "moondeep.face.eyeball_centre_y",
+        family: "moondeep",
+        kind: AnatomyParameterKind::Scalar,
+        range: None,
+        neutral: None,
+    },
+    AnatomySeedParameter {
+        name: "moondeep.face.eyeball_r",
+        family: "moondeep",
+        kind: AnatomyParameterKind::Scalar,
+        range: None,
+        neutral: None,
+    },
+    AnatomySeedParameter {
+        name: "moondeep.face.iris_r",
+        family: "moondeep",
+        kind: AnatomyParameterKind::Scalar,
+        range: None,
+        neutral: None,
+    },
+    AnatomySeedParameter {
+        name: "moondeep.face.mouth_z",
+        family: "moondeep",
+        kind: AnatomyParameterKind::Scalar,
+        range: None,
+        neutral: None,
+    },
+    AnatomySeedParameter {
+        name: "moondeep.face.pupil_r",
+        family: "moondeep",
+        kind: AnatomyParameterKind::Scalar,
+        range: None,
+        neutral: None,
+    },
+    AnatomySeedParameter {
+        name: "moondeep.hand.palm_length",
+        family: "moondeep",
+        kind: AnatomyParameterKind::Scalar,
+        range: None,
+        neutral: None,
+    },
+    AnatomySeedParameter {
+        name: "moondeep.hand.palm_half_width",
+        family: "moondeep",
+        kind: AnatomyParameterKind::Scalar,
+        range: None,
+        neutral: None,
+    },
+    AnatomySeedParameter {
+        name: "moondeep.hand.palm_half_thick",
+        family: "moondeep",
+        kind: AnatomyParameterKind::Scalar,
+        range: None,
+        neutral: None,
+    },
+    AnatomySeedParameter {
+        name: "moondeep.hand.flare",
+        family: "moondeep",
+        kind: AnatomyParameterKind::Scalar,
+        range: None,
+        neutral: None,
+    },
+    AnatomySeedParameter {
+        name: "moondeep.hand.joint_curl_deg",
+        family: "moondeep",
+        kind: AnatomyParameterKind::Vector,
+        range: None,
+        neutral: None,
+    },
+    AnatomySeedParameter {
+        name: "moondeep.hand.fingers.index.lengths",
+        family: "moondeep",
+        kind: AnatomyParameterKind::Vector,
+        range: None,
+        neutral: None,
+    },
+    AnatomySeedParameter {
+        name: "moondeep.hand.fingers.index.radius",
+        family: "moondeep",
+        kind: AnatomyParameterKind::Scalar,
+        range: None,
+        neutral: None,
+    },
+    AnatomySeedParameter {
+        name: "moondeep.hand.fingers.middle.lengths",
+        family: "moondeep",
+        kind: AnatomyParameterKind::Vector,
+        range: None,
+        neutral: None,
+    },
+    AnatomySeedParameter {
+        name: "moondeep.hand.fingers.middle.radius",
+        family: "moondeep",
+        kind: AnatomyParameterKind::Scalar,
+        range: None,
+        neutral: None,
+    },
+    AnatomySeedParameter {
+        name: "moondeep.hand.fingers.ring.lengths",
+        family: "moondeep",
+        kind: AnatomyParameterKind::Vector,
+        range: None,
+        neutral: None,
+    },
+    AnatomySeedParameter {
+        name: "moondeep.hand.fingers.ring.radius",
+        family: "moondeep",
+        kind: AnatomyParameterKind::Scalar,
+        range: None,
+        neutral: None,
+    },
+    AnatomySeedParameter {
+        name: "moondeep.hand.fingers.pinky.lengths",
+        family: "moondeep",
+        kind: AnatomyParameterKind::Vector,
+        range: None,
+        neutral: None,
+    },
+    AnatomySeedParameter {
+        name: "moondeep.hand.fingers.pinky.radius",
+        family: "moondeep",
+        kind: AnatomyParameterKind::Scalar,
+        range: None,
+        neutral: None,
+    },
+    AnatomySeedParameter {
+        name: "moondeep.hand.fingers.thumb.lengths",
+        family: "moondeep",
+        kind: AnatomyParameterKind::Vector,
+        range: None,
+        neutral: None,
+    },
+    AnatomySeedParameter {
+        name: "moondeep.hand.fingers.thumb.radius",
+        family: "moondeep",
+        kind: AnatomyParameterKind::Scalar,
+        range: None,
+        neutral: None,
+    },
+    AnatomySeedParameter {
+        name: "moondeep.arm.shoulder",
+        family: "moondeep",
+        kind: AnatomyParameterKind::Vector,
+        range: None,
+        neutral: None,
+    },
+    AnatomySeedParameter {
+        name: "moondeep.arm.elbow",
+        family: "moondeep",
+        kind: AnatomyParameterKind::Vector,
+        range: None,
+        neutral: None,
+    },
+    AnatomySeedParameter {
+        name: "moondeep.arm.wrist",
+        family: "moondeep",
+        kind: AnatomyParameterKind::Vector,
+        range: None,
+        neutral: None,
+    },
+    AnatomySeedParameter {
+        name: "moondeep.arm.radii",
+        family: "moondeep",
+        kind: AnatomyParameterKind::Curve,
+        range: None,
+        neutral: None,
+    },
+    AnatomySeedParameter {
+        name: "moondeep.leg.hip_x",
+        family: "moondeep",
+        kind: AnatomyParameterKind::Scalar,
+        range: None,
+        neutral: None,
+    },
+    AnatomySeedParameter {
+        name: "moondeep.leg.shoe_below_z",
+        family: "moondeep",
+        kind: AnatomyParameterKind::Scalar,
+        range: None,
+        neutral: None,
+    },
+    AnatomySeedParameter {
+        name: "moondeep.leg.sections",
+        family: "moondeep",
+        kind: AnatomyParameterKind::Curve,
+        range: None,
+        neutral: None,
+    },
+    AnatomySeedParameter {
+        name: "moondeep.torso_sections",
+        family: "moondeep",
+        kind: AnatomyParameterKind::Curve,
+        range: None,
+        neutral: None,
+    },
+    AnatomySeedParameter {
+        name: "moondeep.pelvis_sections",
+        family: "moondeep",
+        kind: AnatomyParameterKind::Curve,
+        range: None,
+        neutral: None,
+    },
+    AnatomySeedParameter {
+        name: "moondeep.head_sections",
+        family: "moondeep",
+        kind: AnatomyParameterKind::Curve,
+        range: None,
+        neutral: None,
+    },
+    AnatomySeedParameter {
+        name: "neckFit.length_mm",
+        family: "neckfit",
+        kind: AnatomyParameterKind::Scalar,
+        range: None,
+        neutral: None,
+    },
+    AnatomySeedParameter {
+        name: "neckFit.width_pct",
+        family: "neckfit",
+        kind: AnatomyParameterKind::Scalar,
+        range: None,
+        neutral: None,
+    },
+    AnatomySeedParameter {
+        name: "Bust_Proportion",
+        family: "lana_dials",
+        kind: AnatomyParameterKind::UnitInterval,
+        range: Some((0.0, 1.0)),
+        neutral: Some(0.0),
+    },
+    AnatomySeedParameter {
+        name: "Hip_Proportion",
+        family: "lana_dials",
+        kind: AnatomyParameterKind::UnitInterval,
+        range: Some((0.0, 1.0)),
+        neutral: Some(0.0),
+    },
+];
+
+/// The seeded couplings. Mirror of the couplings table in
+/// `docs/character-parameters.md`.
+pub const ANATOMY_SEED_COUPLINGS: &[AnatomySeedCoupling] = &[
+    AnatomySeedCoupling {
+        name: "socket_protection",
+        parameters: &["shoulders", "chest", "fullness", "muscle", "upperArms"],
+        rule: "Clavicle compression is eased against rib-cage breadth so the shoulder socket cannot enter the rib cage (humanoit parameters.js, p[141])",
+    },
+    AnatomySeedCoupling {
+        name: "foot_counter_translation",
+        parameters: &["footLength", "legLength"],
+        rule: "The foot-length channel is counter-translated so the metatarsals advance without lifting the heel (parameters.js, p[152..153])",
+    },
+    AnatomySeedCoupling {
+        name: "arm_room_abduction",
+        parameters: &[
+            "frame",
+            "fullness",
+            "muscle",
+            "shoulders",
+            "chest",
+            "waist",
+            "upperArms",
+        ],
+        rule: "Arm-room abduction is computed from proportion parameters in the pose layer; bone lengths stay fixed when posing (parameters.js, room term)",
+    },
+    AnatomySeedCoupling {
+        name: "thigh_separation",
+        parameters: &["fullness", "muscle", "hips", "thighs"],
+        rule: "Moderate leg abduction on larger bodies keeps the thigh surface separate; computed in the pose layer (parameters.js, closing term)",
+    },
+    AnatomySeedCoupling {
+        name: "pelvis_hub_composition",
+        parameters: &[
+            "pb_hips_width",
+            "pb_waist_width",
+            "pb_glutes_size",
+            "pb_glutes_projection",
+            "pb_thigh_girth",
+            "pb_belly",
+            "pb_mons",
+        ],
+        rule: "Pelvis-hub composition law (PARAMETRIC-BODY §1.17): fields sum against the default base (C1), partition of unity on shared radial components (C2), the weld seam never separates (S1), leg-seam vertices take the leg field (S2)",
+    },
+    AnatomySeedCoupling {
+        name: "bust_hub_anchoring",
+        parameters: &[
+            "pb_bust_size",
+            "pb_bust_sag",
+            "pb_bust_spread",
+            "pb_bust_firmness",
+            "pb_underbust",
+            "pb_nipple_diameter",
+            "pb_nipple_projection",
+            "pb_areola_diameter",
+        ],
+        rule: "Bust-hub anchoring (§1.17 C3): the mound fields are anchored to the underbust crease and ride the underbust field's displacement; the nipple/areola seats ride the composed mound surface",
+    },
+];
+
+impl AnatomyParameterCensus {
+    /// A census constructed against the seed list: one
+    /// unreconciled record per seed parameter of the named
+    /// families, plus every seed coupling whose parameters are
+    /// all seeded here (with the seed's rule text). Family names
+    /// are the `family` values of [`ANATOMY_SEED_PARAMETERS`]
+    /// (`momentum`, `pb`, `moondeep`, `neckfit`, `lana_dials`);
+    /// an unknown family seeds nothing.
+    #[must_use]
+    pub fn seeded(families: &[&str]) -> Self {
+        let parameters: Vec<ParameterRecord> = ANATOMY_SEED_PARAMETERS
+            .iter()
+            .filter(|seed| families.contains(&seed.family))
+            .map(AnatomySeedParameter::to_record)
+            .collect();
+        let couplings = ANATOMY_SEED_COUPLINGS
+            .iter()
+            .filter(|coupling| {
+                coupling
+                    .parameters
+                    .iter()
+                    .all(|name| parameters.iter().any(|r| r.parameter.name == *name))
+            })
+            .map(|coupling| AnatomyCoupling {
+                name: coupling.name.to_owned(),
+                parameters: coupling
+                    .parameters
+                    .iter()
+                    .map(|p| (*p).to_owned())
+                    .collect(),
+                rule: coupling.rule.to_owned(),
+            })
+            .collect();
+        Self {
+            parameters,
+            couplings,
+        }
+    }
+}
+
 /// One character census line: state, owning stage, evidence, and
 /// (once reconciled) where the class went.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -524,6 +1378,70 @@ impl CharacterCensus {
                 }
             }
         }
+        // Seed governance (design note §9.2, ruled 2026-12-20):
+        // the anatomy census speaks only the seed vocabulary, in
+        // the seed's shapes, and a claimed family is owed in full.
+        for record in &self.anatomy_parameters.parameters {
+            match anatomy_seed_parameter(&record.parameter.name) {
+                None => out.push(CharacterGateRefusal::AnatomyParameterUnknown {
+                    parameter: record.parameter.name.clone(),
+                }),
+                Some(seed)
+                    if seed.kind != record.parameter.kind
+                        || seed.range != record.parameter.range
+                        || seed.neutral != record.parameter.neutral =>
+                {
+                    out.push(CharacterGateRefusal::AnatomyParameterSeedMismatch {
+                        parameter: record.parameter.name.clone(),
+                    });
+                }
+                Some(_) => {}
+            }
+        }
+        for coupling in &self.anatomy_parameters.couplings {
+            if !ANATOMY_SEED_COUPLINGS
+                .iter()
+                .any(|seed| seed.name == coupling.name)
+            {
+                out.push(CharacterGateRefusal::AnatomyCouplingUnknown {
+                    coupling: coupling.name.clone(),
+                });
+            }
+            for parameter in &coupling.parameters {
+                if anatomy_seed_parameter(parameter).is_none() {
+                    out.push(CharacterGateRefusal::AnatomyParameterUnknown {
+                        parameter: parameter.clone(),
+                    });
+                }
+            }
+        }
+        let anatomy_claimed = self.classes.iter().any(|(class, record)| {
+            class.parent() == Some(CharacterClass::AnatomyParameters)
+                && matches!(record.state, ClassState::Adapted | ClassState::Built)
+        });
+        if anatomy_claimed {
+            let mut claimed_families: Vec<&str> = Vec::new();
+            for record in &self.anatomy_parameters.parameters {
+                if let Some(seed) = anatomy_seed_parameter(&record.parameter.name)
+                    && !claimed_families.contains(&seed.family)
+                {
+                    claimed_families.push(seed.family);
+                }
+            }
+            for seed in ANATOMY_SEED_PARAMETERS {
+                if claimed_families.contains(&seed.family)
+                    && !self
+                        .anatomy_parameters
+                        .parameters
+                        .iter()
+                        .any(|record| record.parameter.name == seed.name)
+                {
+                    out.push(CharacterGateRefusal::AnatomyParameterMissing {
+                        parameter: seed.name.to_owned(),
+                    });
+                }
+            }
+        }
         out
     }
 
@@ -591,6 +1509,18 @@ pub enum CharacterGateRefusal {
     AnatomyParameterUnreconciled {
         parameter: String,
     },
+    AnatomyParameterUnknown {
+        parameter: String,
+    },
+    AnatomyParameterSeedMismatch {
+        parameter: String,
+    },
+    AnatomyParameterMissing {
+        parameter: String,
+    },
+    AnatomyCouplingUnknown {
+        coupling: String,
+    },
     MissingAnimEvidence,
     AnimEvidenceNotNative,
     InputHashDrift,
@@ -641,6 +1571,26 @@ impl fmt::Display for CharacterGateRefusal {
             CharacterGateRefusal::AnatomyParameterUnreconciled { parameter } => write!(
                 f,
                 "anatomy parameter {parameter} is enumerated but unreconciled"
+            ),
+            CharacterGateRefusal::AnatomyParameterUnknown { parameter } => write!(
+                f,
+                "anatomy parameter {parameter} is not in the seed vocabulary \
+                 (docs/character-parameters.md)"
+            ),
+            CharacterGateRefusal::AnatomyParameterSeedMismatch { parameter } => write!(
+                f,
+                "anatomy parameter {parameter} contradicts the seed list's \
+                 kind/range/neutral"
+            ),
+            CharacterGateRefusal::AnatomyParameterMissing { parameter } => write!(
+                f,
+                "seed parameter {parameter} is required by a claimed family \
+                 but absent from the census"
+            ),
+            CharacterGateRefusal::AnatomyCouplingUnknown { coupling } => write!(
+                f,
+                "anatomy coupling {coupling} is not in the seed list \
+                 (docs/character-parameters.md)"
             ),
             CharacterGateRefusal::MissingAnimEvidence => {
                 f.write_str("no animation-gate evidence attached")

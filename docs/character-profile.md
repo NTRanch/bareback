@@ -17,7 +17,12 @@ game. Design of record: hatch
   inherit their parent's hand-off kinds.
 - The `anatomy_parameters` class carries a per-run parameter census
   (`AnatomyParameterCensus`): the class cannot reconcile with an
-  empty census or with any enumerated parameter unreconciled.
+  empty census or with any enumerated parameter unreconciled. The
+  census vocabulary is the versioned seed list in
+  `docs/character-parameters.md` (design note §9.2, ruled
+  2026-12-20): censuses are constructed against it
+  (`AnatomyParameterCensus::seeded`) and the gates refuse anything
+  outside it.
   Parameters carry humanoit's shape — a range and a neutral (its
   height is cm 145–210, neutral 173; its proportion sliders are
   −100…+100 offsets) — and the census carries its analytic coupling

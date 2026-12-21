@@ -52,19 +52,6 @@ fn handoff_for(class: &CharacterClass) -> CharacterHandoff {
     }
 }
 
-fn param(name: &str, state: ClassState) -> ParameterRecord {
-    ParameterRecord {
-        parameter: AnatomyParameter {
-            name: name.to_owned(),
-            kind: AnatomyParameterKind::UnitInterval,
-            range: Some((0.0, 1.0)),
-            neutral: Some(0.5),
-        },
-        state,
-        evidence_digests: vec!["sha256:param".to_owned()],
-    }
-}
-
 fn fully_reconciled_run() -> CharacterRun {
     let mut run = CharacterRun::new(
         "char-1",
@@ -81,13 +68,16 @@ fn fully_reconciled_run() -> CharacterRun {
         clip_digests: vec!["sha256:clip".to_owned()],
         runner: AnimRunner::NativeLinux,
     });
-    run.census.anatomy_parameters = AnatomyParameterCensus {
-        parameters: vec![
-            param("height_scale", ClassState::Adapted),
-            param("shoulder_width", ClassState::Adapted),
-        ],
-        couplings: Vec::new(),
-    };
+    // The anatomy census is constructed against the seed list
+    // (§9.2 ruling): the full pb family, every parameter
+    // reconciled. (Pre-ruling fixtures enumerated invented names;
+    // the seed vocabulary refuses those now, by design.)
+    let mut anatomy = AnatomyParameterCensus::seeded(&["pb"]);
+    for record in &mut anatomy.parameters {
+        record.state = ClassState::Adapted;
+        record.evidence_digests = vec!["sha256:param".to_owned()];
+    }
+    run.census.anatomy_parameters = anatomy;
     for class in CharacterClass::MANDATORY {
         let handoff = handoff_for(&class);
         run.census
@@ -205,12 +195,19 @@ fn anatomy_class_with_empty_parameter_census_is_refused() {
 #[test]
 fn anatomy_class_with_an_unreconciled_parameter_is_refused() {
     let mut run = fully_reconciled_run();
-    run.census.anatomy_parameters.parameters[1].state = ClassState::Verified;
+    let belly = run
+        .census
+        .anatomy_parameters
+        .parameters
+        .iter_mut()
+        .find(|r| r.parameter.name == "pb_belly")
+        .expect("seeded pb census carries pb_belly");
+    belly.state = ClassState::Verified;
     match decide_character_closure(&run) {
         CharacterGateDecision::Refuse { reasons } => assert!(
             reasons.iter().any(|r| matches!(
                 r,
-                CharacterGateRefusal::AnatomyParameterUnreconciled { parameter } if parameter == "shoulder_width"
+                CharacterGateRefusal::AnatomyParameterUnreconciled { parameter } if parameter == "pb_belly"
             )),
             "{reasons:?}"
         ),
@@ -373,35 +370,20 @@ fn humanoit_shaped_anatomy_census_reconciles_and_closes() {
     // ADAPTATION-MAP's contour family riding as a subclass of
     // anatomy_parameters under kind inheritance.
     let mut run = fully_reconciled_run();
-    run.census.anatomy_parameters = AnatomyParameterCensus {
-        parameters: vec![
-            ParameterRecord {
-                parameter: AnatomyParameter {
-                    name: "height".to_owned(),
-                    kind: AnatomyParameterKind::Scalar,
-                    range: Some((145.0, 210.0)),
-                    neutral: Some(173.0),
-                },
-                state: ClassState::Adapted,
-                evidence_digests: vec!["sha256:height".to_owned()],
-            },
-            ParameterRecord {
-                parameter: AnatomyParameter {
-                    name: "fullness".to_owned(),
-                    kind: AnatomyParameterKind::Scalar,
-                    range: Some((-100.0, 100.0)),
-                    neutral: Some(0.0),
-                },
-                state: ClassState::Adapted,
-                evidence_digests: vec!["sha256:fullness".to_owned()],
-            },
-        ],
-        couplings: vec![AnatomyCoupling {
-            name: "socket_protection".to_owned(),
-            parameters: vec!["chest".to_owned(), "shoulders".to_owned()],
-            rule: "clavicle compression eased on broad rib cages".to_owned(),
-        }],
-    };
+    let mut anatomy = AnatomyParameterCensus::seeded(&["momentum"]);
+    for record in &mut anatomy.parameters {
+        record.state = ClassState::Adapted;
+        record.evidence_digests = vec!["sha256:param".to_owned()];
+    }
+    // The seeded constructor carries the analytic coupling guards
+    // (socket protection among them) as census data.
+    assert!(
+        anatomy
+            .couplings
+            .iter()
+            .any(|c| c.name == "socket_protection")
+    );
+    run.census.anatomy_parameters = anatomy;
     let contours = CharacterClass::Custom("anatomy_parameters.contours".to_owned());
     assert_eq!(contours.parent(), Some(CharacterClass::AnatomyParameters));
     run.census.set(
