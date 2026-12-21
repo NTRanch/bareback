@@ -246,14 +246,17 @@ fn input_hash_drift_blocks_stage_exit() {
 }
 
 #[test]
-fn seeded_backlog_shape_after_loop_iteration_2() {
+fn seeded_backlog_shape_after_loop_iteration_3() {
     // Iteration 1 (2026-12-20): BB-S3-REF addressed by the 0.551
     // adaptation landing; BB-S5 (stale primo registry copy) added.
     // Iteration 2 (2026-12-20): BB-S5 addressed by the hash-verified
     // registry sync (Pax ruling 5).
+    // Iteration 3 (2026-12-21): the verification grill seeded BB-S6
+    // (trait-only production clients) and BB-S7 (event store cannot
+    // persist skill resolutions / MCP call records), both Active.
     let backlog = seeded_backlog();
-    assert_eq!(backlog.len(), 5);
-    assert_eq!(seeded_active_count(), 2);
+    assert_eq!(backlog.len(), 7);
+    assert_eq!(seeded_active_count(), 4);
     assert_eq!(
         backlog
             .iter()
@@ -268,7 +271,7 @@ fn seeded_backlog_shape_after_loop_iteration_2() {
             .is_some_and(|by| by.contains("d2038c3")),
         "BB-S3-REF must name its landing: {s3:?}"
     );
-    for active in ["BB-S1", "BB-S4"] {
+    for active in ["BB-S1", "BB-S4", "BB-S6", "BB-S7"] {
         let rec = backlog.iter().find(|b| b.id == active).unwrap();
         assert!(rec.addressed_by.is_none(), "{active} is still open");
     }

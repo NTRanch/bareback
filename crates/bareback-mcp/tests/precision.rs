@@ -28,9 +28,15 @@ struct FakeTransport {
     calls: usize,
     elapsed_ms: u64,
     error: Option<String>,
+    surface: Option<ServerCard>,
+    pending: bool,
 }
 
 impl Transport for FakeTransport {
+    fn surface_card(&mut self) -> Option<ServerCard> {
+        self.surface.clone()
+    }
+
     fn call(
         &mut self,
         _server: &str,
@@ -41,6 +47,11 @@ impl Transport for FakeTransport {
         self.calls += 1;
         if let Some(e) = &self.error {
             return Err(e.clone());
+        }
+        if self.pending {
+            return Ok(CallOutcome::Pending {
+                handle: "job-1".to_owned(),
+            });
         }
         Ok(CallOutcome::Completed {
             value: json!({"ok": true}),
@@ -72,6 +83,43 @@ fn manifest_catches_a_swapped_tool_surface() {
     assert!(manifest.verify_surface(&drifted).is_err());
     // The untouched card verifies clean.
     assert!(manifest.verify_surface(&card()).is_ok());
+}
+
+#[test]
+fn mid_run_surface_drift_blocks_through_the_call_path() {
+    // Grill cure (2026-12-21): verify_surface used to be reachable
+    // only from tests. A transport that re-reports its card lets the
+    // client catch a swapped surface before the call is ever made.
+    let mut swapped = card();
+    swapped.version = "0.9.13".to_owned();
+    let transport = FakeTransport {
+        surface: Some(swapped),
+        ..Default::default()
+    };
+    let mut client = McpClient::new(&card(), transport);
+    match client.call("session_info", json!({}), CallMode::Sync) {
+        Err(McpError::SurfaceChanged { .. }) => {}
+        other => panic!("expected SurfaceChanged, got {other:?}"),
+    }
+    assert_eq!(client.transport_mut().calls, 0);
+}
+
+#[test]
+fn a_pending_sync_call_is_digest_logged() {
+    // Grill cure (2026-12-21): the SyncCallPending path used to
+    // return without writing the call record every other path writes.
+    let transport = FakeTransport {
+        pending: true,
+        ..Default::default()
+    };
+    let mut client = McpClient::new(&card(), transport);
+    match client.call("session_info", json!({}), CallMode::Sync) {
+        Err(McpError::SyncCallPending { .. }) => {}
+        other => panic!("expected SyncCallPending, got {other:?}"),
+    }
+    assert_eq!(client.log().len(), 1);
+    assert_eq!(client.log()[0].tool, "session_info");
+    assert!(client.log()[0].result_digest.is_none());
 }
 
 #[test]

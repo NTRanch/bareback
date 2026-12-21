@@ -23,15 +23,32 @@ the workflow contract around them.
   digest logging, refusal-class routing, a driver-enforced ban on
   byte-identical retries, and the fleet's 30 s synchronous ceiling
   (longer work returns a brokered/Tasks handle, never a blocking call).
+  The client re-verifies its pinned manifest against the transport's
+  re-reported card before every call when the transport can re-report
+  one, so a mid-run surface swap is a `SurfaceChanged` blocker through
+  the call path (grill cure, 2026-12-21). The ceiling itself is a
+  transport contract — sync transports self-bound at 30 s and
+  return `Pending` for longer work — with the client's post-hoc
+  elapsed check as the honesty net.
 - `bareback-skills` — skills-over-MCP pins (name + per-file SHA-256
   digests; a version is pinned and verified only when the serving
   surface reports one — estate frontmatter carries none today)
   resolved through a gunsmith SEP-2640 source, with any fallback
-  recorded in the run.
+  recorded in the run. As built (grill, 2026-12-21): `SkillSource` is
+  a trait with test-proven pin semantics; a production gunsmith
+  SEP-2640 client and a concrete hatch-authoring-set source are not
+  yet built (BB-S6), and a resolution is recorded in the returned
+  `ResolvedSkill` value, not yet persisted into the run's event log
+  (BB-S7).
 - `bareback-sched` — the stage DAG, parallel sync/async agent fan-out,
   and the broker client: heavy compute is submitted only as discrete
   brokered jobs with bounded attempts; the broker slot is never held
-  across agent think-time.
+  across agent think-time. As built (grill, 2026-12-21):
+  `BrokerClient` is a trait with test-proven submission discipline
+  (same job identity across a round, so the waiter-age anchor cannot
+  lapse); a production client for the primo heavy broker is not yet
+  built (BB-S6). Declared peaks are validated (≥ 1 GiB) at
+  submission.
 - `bareback-agents` — the `AgentPort` trait with lane and local
   adapters. The local adapter serves SK-0642-style comprehension
   proposals only, behind an execution gate; its `num_ctx` is bound to
@@ -42,7 +59,11 @@ the workflow contract around them.
   isolated in one pinned stub crate behind `AgentPort`. No API spend:
   API labour is an optional, per-run Owner-authorised accelerant only.
 - `bareback` (CLI) — human verbs (`new-run`, `report`, `backlog`,
-  `manifest-check`) with `--json` on the machine surface.
+  `manifest-check`, `advance`, `close`) with `--json` on the machine
+  surface. `advance` / `close` consult the gate and persist the
+  outcome (`StageAdvanced` / `GateFailed` / `Closed`) — the stage
+  lifecycle is driven through the CLI, not only from tests (grill
+  cure, 2026-12-21).
 
 ## NSFW content classes are first-class
 

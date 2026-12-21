@@ -139,7 +139,28 @@ pub enum CallOutcome {
 /// The transport the client drives. Production transports wrap a real
 /// MCP client (or the server's CLI face where the protocol era
 /// requires it); tests drive fakes.
+///
+/// Transport contract (grill cure, 2026-12-21): a `Sync` call MUST
+/// self-bound at [`SYNC_CEILING`] \u{2014} work that cannot complete
+/// inside the ceiling returns `CallOutcome::Pending` with a handle
+/// instead of blocking past it. The trait call is blocking, so the
+/// ceiling cannot be imposed from outside the transport; the
+/// client's post-hoc check over the transport-reported elapsed time
+/// is the honesty net that fails the run if a transport overruns
+/// anyway. A transport that blocks past the ceiling in `Sync` mode
+/// is out of contract, not merely slow.
 pub trait Transport {
+    /// The server's CURRENT card, if this transport can re-report it.
+    /// The client re-verifies its pinned manifest against this card
+    /// before every call, so a mid-run surface change surfaces as
+    /// `McpError::SurfaceChanged` \u{2014} a blocker \u{2014} instead of
+    /// a surprise. `None` (the default) means the transport cannot
+    /// re-report; drift is then detectable only at pin time, and the
+    /// caller must re-pin explicitly.
+    fn surface_card(&mut self) -> Option<ServerCard> {
+        None
+    }
+
     fn call(
         &mut self,
         server_id: &str,
@@ -438,6 +459,9 @@ impl<T: Transport> McpClient<T> {
         })?;
         self.last_args_digest
             .insert(tool.to_owned(), args_digest.clone());
+        if let Some(current) = self.transport.surface_card() {
+            self.manifest.verify_surface(&current)?;
+        }
         match self
             .transport
             .call(&self.manifest.server_id, tool, &args, &mode)
@@ -468,6 +492,14 @@ impl<T: Transport> McpClient<T> {
                             });
                         }
                         CallOutcome::Pending { .. } => {
+                            self.log.push(CallRecord {
+                                tool: tool.to_owned(),
+                                args_digest,
+                                result_digest: None,
+                                elapsed_ms: None,
+                                mode,
+                                refusal: None,
+                            });
                             return Err(McpError::SyncCallPending {
                                 tool: tool.to_owned(),
                             });

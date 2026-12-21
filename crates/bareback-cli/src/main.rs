@@ -3,7 +3,7 @@
 
 use bareback_core::backlog::seeded_backlog;
 use bareback_core::character::{CharacterRun, CharacterSubject};
-use bareback_core::{Clearance, Run};
+use bareback_core::{Clearance, GateDecision, Run, Stage};
 use bareback_mcp::{ServerCard, ToolManifest};
 use bareback_store::{CharacterRunEvent, EventLog, RunEvent};
 use std::process::ExitCode;
@@ -92,6 +92,83 @@ fn run(args: &[&str], json: bool) -> Result<String, String> {
             }
             Ok(run.report())
         }
+        ["advance", store, id] => {
+            let mut log = EventLog::open(store).map_err(|e| e.to_string())?;
+            let mut run = log.replay(id).map_err(|e| e.to_string())?;
+            let from = run.stage;
+            if from == Stage::S6ClosureCensus {
+                return Err(
+                    "run is at S6 closure census; use `close` to consult the closure gate"
+                        .to_owned(),
+                );
+            }
+            match run.advance() {
+                GateDecision::Allow => {
+                    let to = run.stage;
+                    log.append(RunEvent::StageAdvanced {
+                        run_id: (*id).to_owned(),
+                        from,
+                        to,
+                    })
+                    .map_err(|e| e.to_string())?;
+                    if json {
+                        return serde_json::to_string_pretty(&run).map_err(|e| e.to_string());
+                    }
+                    Ok(format!(
+                        "gate: ALLOW \u{2014} run {id} advanced {from} \u{2192} {to}\n{}",
+                        run.report()
+                    ))
+                }
+                GateDecision::Refuse { reasons } => {
+                    log.append(RunEvent::GateFailed {
+                        run_id: (*id).to_owned(),
+                        stage: from,
+                    })
+                    .map_err(|e| e.to_string())?;
+                    let named = reasons
+                        .iter()
+                        .map(ToString::to_string)
+                        .collect::<Vec<_>>()
+                        .join("; ");
+                    Err(format!(
+                        "gate: REFUSE at {from} \u{2014} {named}\n{}",
+                        run.report()
+                    ))
+                }
+            }
+        }
+        ["close", store, id] => {
+            let mut log = EventLog::open(store).map_err(|e| e.to_string())?;
+            let mut run = log.replay(id).map_err(|e| e.to_string())?;
+            match run.close() {
+                GateDecision::Allow => {
+                    log.append(RunEvent::Closed {
+                        run_id: (*id).to_owned(),
+                    })
+                    .map_err(|e| e.to_string())?;
+                    if json {
+                        return serde_json::to_string_pretty(&run).map_err(|e| e.to_string());
+                    }
+                    Ok(format!("gate: ALLOW \u{2014} run {id} closed\n{}", run.report()))
+                }
+                GateDecision::Refuse { reasons } => {
+                    log.append(RunEvent::GateFailed {
+                        run_id: (*id).to_owned(),
+                        stage: Stage::S6ClosureCensus,
+                    })
+                    .map_err(|e| e.to_string())?;
+                    let named = reasons
+                        .iter()
+                        .map(ToString::to_string)
+                        .collect::<Vec<_>>()
+                        .join("; ");
+                    Err(format!(
+                        "gate: REFUSE at closure \u{2014} {named}\n{}",
+                        run.report()
+                    ))
+                }
+            }
+        }
         ["manifest-check", card_path, ..] => {
             let text = std::fs::read_to_string(card_path).map_err(|e| e.to_string())?;
             let card: ServerCard = serde_json::from_str(&text).map_err(|e| e.to_string())?;
@@ -116,7 +193,7 @@ fn run(args: &[&str], json: bool) -> Result<String, String> {
             }
         }
         _ => Err(
-            "usage: bareback [--json] <backlog | new-run <store> <id> <title> | report <store> <id> | new-character-run <store> <id> <name> | character-report <store> <id> | manifest-check <card.json> [rung ...]>"
+            "usage: bareback [--json] <backlog | new-run <store> <id> <title> | report <store> <id> | advance <store> <id> | close <store> <id> | new-character-run <store> <id> <name> | character-report <store> <id> | manifest-check <card.json> [rung ...]>"
                 .to_owned(),
         ),
     }

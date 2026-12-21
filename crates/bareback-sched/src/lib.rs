@@ -238,6 +238,10 @@ pub fn submit_bounded(
     mut on_refusal: impl FnMut(usize, &str),
 ) -> BrokerOutcome {
     assert!(max_attempts >= 1, "a round must allow at least one attempt");
+    assert!(
+        job.declared_peak_gib >= 1,
+        "a brokered job must declare a peak of at least 1 GiB (grill cure, 2026-12-21)"
+    );
     let mut last_reason = String::new();
     for attempt in 1..=max_attempts {
         match client.submit(job) {

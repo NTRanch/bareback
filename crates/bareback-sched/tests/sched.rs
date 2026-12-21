@@ -107,3 +107,23 @@ fn exhausted_round_keeps_the_same_job_identity() {
     // one for a retry, so waiter age cannot lapse by resubmission.
     assert_eq!(j.job_id, "bareback-proof-20261220");
 }
+
+#[test]
+#[should_panic(expected = "at least 1 GiB")]
+fn zero_declared_peak_is_refused() {
+    struct AlwaysAdmit;
+    impl BrokerClient for AlwaysAdmit {
+        fn submit(&mut self, _job: &BrokerJob) -> BrokerReply {
+            BrokerReply::Admitted {
+                handle: "h".to_owned(),
+            }
+        }
+    }
+    let job = BrokerJob {
+        job_id: "j".to_owned(),
+        class: "cpu".to_owned(),
+        declared_peak_gib: 0,
+        command_digest: "d".to_owned(),
+    };
+    let _ = submit_bounded(&mut AlwaysAdmit, &job, 1, |_, _| {});
+}

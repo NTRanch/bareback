@@ -2,7 +2,10 @@
 //! evaluation's gap register (hatch
 //! `~/workspace/re-capability-eval-20261220/GAP-REGISTER.md`).
 //!
-//! S-1 and S-4 are active blockers owned here. S-2 and S-3 are
+//! S-1 and S-4 are active blockers owned here. S-6 and S-7 were
+//! seeded by the harness's own verification grill (2026-12-21,
+//! loop iteration 3): the trait-only production surfaces and the
+//! event store's missing record variants. S-2 and S-3 are
 //! Maji_Iki critical-path items owned by the Maji lanes; they are
 //! carried as references, never duplicated as work items. S-3's
 //! underlying blocker was addressed by the 0.551 adaptation landing
@@ -126,6 +129,22 @@ pub fn seeded_backlog() -> Vec<BlockerRecord> {
         )
         .addressed(
             "loop iteration 2 registry sync (2026-12-20): verified-transfer, sha256 8c19fdac on both copies, 685 skills / next_id SK-687",
+        ),
+        BlockerRecord::new(
+            "BB-S6",
+            "verification grill 2026-12-21 (iteration 3)",
+            BlockerClass::MissingTool,
+            BacklogDisposition::Active,
+            "clients|missing-tool|trait-only-production-surfaces",
+            "The skills and broker surfaces are disciplined trait shapes with test-proven semantics but no production clients: bareback-skills' SkillSource has no gunsmith SEP-2640 implementation and no concrete hatch-authoring-set source, and bareback-sched's BrokerClient has no client for the primo heavy broker (nothing in the tree references primo-heavy-broker.sh). Until a production client lands behind each trait, skill fetching and broker submission cannot run outside tests. Grill of record: hatch ~/workspace/bareback-verification-20261221/RECORD.md (claims 4-5).",
+        ),
+        BlockerRecord::new(
+            "BB-S7",
+            "verification grill 2026-12-21 (iteration 3)",
+            BlockerClass::ToolDefect,
+            BacklogDisposition::Active,
+            "store|tool-defect|resolution-and-call-records-unpersisted",
+            "The event store has no RunEvent variant carrying skill-pin resolutions or MCP call records, so DESIGN \u{00a7}7's every-call-logged-into-the-run and \u{00a7}5's fallback-recorded-in-the-run hold only in memory: ResolvedSkill.fallback_reason and the McpClient digest log are return values, never persisted run record. First observed in loop iteration 1, re-verified open by the 2026-12-21 grill at c9ec7e7. Cure: add the event variants, wire emission at resolution and call time, and prove replay reproduces them.",
         ),
     ]
 }
