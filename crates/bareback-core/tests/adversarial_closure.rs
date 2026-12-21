@@ -246,20 +246,96 @@ fn input_hash_drift_blocks_stage_exit() {
 }
 
 #[test]
-fn seeded_backlog_has_two_active_and_two_references() {
+fn seeded_backlog_shape_after_loop_iteration_1() {
+    // Iteration 1 (2026-12-20): BB-S3-REF addressed by the 0.551
+    // adaptation landing; BB-S5 (stale primo registry copy) added.
     let backlog = seeded_backlog();
-    assert_eq!(backlog.len(), 4);
+    assert_eq!(backlog.len(), 5);
     assert_eq!(seeded_active_count(), 2);
     assert_eq!(
         backlog
             .iter()
             .filter(|b| b.disposition == BacklogDisposition::Reference)
             .count(),
-        2
+        3
     );
+    let s3 = backlog.iter().find(|b| b.id == "BB-S3-REF").unwrap();
+    assert!(
+        s3.addressed_by
+            .as_deref()
+            .is_some_and(|by| by.contains("d2038c3")),
+        "BB-S3-REF must name its landing: {s3:?}"
+    );
+    for active in ["BB-S1", "BB-S4"] {
+        let rec = backlog.iter().find(|b| b.id == active).unwrap();
+        assert!(rec.addressed_by.is_none(), "{active} is still open");
+    }
+    assert!(backlog.iter().any(|b| b.id == "BB-S5"));
     let keys: Vec<&str> = backlog.iter().map(|b| b.recurrence_key.as_str()).collect();
     let mut dedup = keys.clone();
     dedup.sort_unstable();
     dedup.dedup();
     assert_eq!(keys.len(), dedup.len(), "recurrence keys must be unique");
+}
+
+#[test]
+fn custom_subclass_of_a_sex_class_reconciled_without_handoff_is_refused() {
+    // Loop iteration 1: a taxonomy-derived Custom subclass inherits
+    // the parent class's hand-off discipline. Reconciling it with
+    // no hand-off must fire the same structural defect as the named
+    // class.
+    let subclass = ArtefactClass::Custom("sex_act_animations.hypnosis_variant".to_owned());
+    assert!(subclass.is_sex_content_class());
+    let mut run = fully_reconciled_run();
+    run.census.set(
+        subclass.clone(),
+        reconciled_record(ClassState::Adapted, None),
+    );
+    let decision = decide_closure(&run);
+    match decision {
+        GateDecision::Refuse { reasons } => assert!(
+            reasons.iter().any(|r| matches!(
+                r,
+                GateRefusal::SexClassMissingHandoff { class } if *class == subclass
+            )),
+            "{reasons:?}"
+        ),
+        GateDecision::Allow => panic!("must refuse"),
+    }
+}
+
+#[test]
+fn custom_subclass_of_a_sex_class_with_a_handoff_passes_the_structural_gate() {
+    // The missing-hand-off defect must not fire once a hand-off is
+    // named. (Which kinds are admissible for subclasses is a
+    // separate ruling; iteration 1 enforces presence.)
+    let subclass = ArtefactClass::Custom("sex_dialogue_extended".to_owned());
+    assert!(subclass.is_sex_content_class());
+    let mut run = fully_reconciled_run();
+    run.census.set(
+        subclass,
+        reconciled_record(
+            ClassState::Adapted,
+            Some(HandoffTarget::DialogueSurface {
+                surface: "fathom".to_owned(),
+            }),
+        ),
+    );
+    assert!(run.close().is_allow());
+}
+
+#[test]
+fn generic_prefixed_custom_class_is_not_sex_content() {
+    // The prefix rule must not over-fire: subclasses of the generic
+    // buckets stay generic and need no hand-off.
+    for name in ["assets_extra", "data.archive", "code.gen"] {
+        let class = ArtefactClass::Custom(name.to_owned());
+        assert!(!class.is_sex_content_class(), "{name}");
+        let mut run = fully_reconciled_run();
+        run.census
+            .set(class, reconciled_record(ClassState::Adapted, None));
+        assert!(run.close().is_allow(), "{name} must not demand a hand-off");
+    }
+    // And an unrelated Custom name is untouched by the rule.
+    assert!(!ArtefactClass::Custom("unity.shader_graph".to_owned()).is_sex_content_class());
 }

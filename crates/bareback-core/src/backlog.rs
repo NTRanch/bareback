@@ -3,8 +3,13 @@
 //! `~/workspace/re-capability-eval-20261220/GAP-REGISTER.md`).
 //!
 //! S-1 and S-4 are active blockers owned here. S-2 and S-3 are
-//! Maji_Iki critical-path items already owned by live lanes; they are
-//! carried as references, never duplicated as work items.
+//! Maji_Iki critical-path items owned by the Maji lanes; they are
+//! carried as references, never duplicated as work items. S-3's
+//! underlying blocker was addressed by the 0.551 adaptation landing
+//! (torogao `d2038c3`, 2026-12-20); the record is kept so the
+//! recurrence key stays addressable. S-5 is a premise defect found
+//! by the loop's own grill (2026-12-20): a stale registry copy on
+//! the serving side.
 
 use serde::{Deserialize, Serialize};
 
@@ -64,6 +69,11 @@ impl BlockerRecord {
             addressed_by: None,
         }
     }
+
+    fn addressed(mut self, by: &str) -> Self {
+        self.addressed_by = Some(by.to_owned());
+        self
+    }
 }
 
 /// The seeded backlog, in register order.
@@ -76,7 +86,7 @@ pub fn seeded_backlog() -> Vec<BlockerRecord> {
             BlockerClass::LandingQueue,
             BacklogDisposition::Active,
             "availability|landing-queue|deployed-card-absent",
-            "~20 gated fathom rungs exist only on unpushed branches and are absent from the deployed server's card; rung plans must pass the deployed-card availability gate, and the landings need a queue with an owner.",
+            "20 gated fathom rungs exist only on unpushed branches and are absent from the deployed server's card (probed by name against fathom 0.9.12, gap register re-derived 2026-12-20: census_cpk, census_efkefc, census_playmaker_fsm, census_ruby_marshal, census_rpgmaker_data, decrypt_pgmmv_enc, write_unreal_pak, census_swf, census_sevenz_archive, census_wolf_project, census_gamemaker_yyc, census_maya_ascii, census_blend_model, census_framework_db, census_hxcpp_binary, census_mp4_header, census_animator_graph_packed, produce_il2cpp_index, census_inmin_archive, extract_inmin_archive); rung plans must pass the deployed-card availability gate, and the landings need a queue with an owner.",
         ),
         BlockerRecord::new(
             "BB-S4",
@@ -92,7 +102,7 @@ pub fn seeded_backlog() -> Vec<BlockerRecord> {
             BlockerClass::MissingTool,
             BacklogDisposition::Reference,
             "sprite-bindings|missing-tool|part-atlas-unresolved",
-            "Reference only: Maji_Iki part-to-atlas binding extraction is owned by the Maji lanes (branch pax/fathom-sprite-bindings-20261220). Not duplicated here.",
+            "Reference only: the title-level need was met by the Maji lanes (S1 frozen sprite-part docs staged and gated; Maji closure census section 1.6 discharged 2026-12-20, 5,544/5,544 sprite payloads held). The general fathom rung remains branch-only (pax/fathom-sprite-bindings-20261220, unlanded) and folds under BB-S1's landing queue. Not duplicated here.",
         ),
         BlockerRecord::new(
             "BB-S3-REF",
@@ -100,7 +110,18 @@ pub fn seeded_backlog() -> Vec<BlockerRecord> {
             BlockerClass::ToolDefect,
             BacklogDisposition::Reference,
             "part_rig|tool-defect|runtime-semantics-0.551",
-            "Reference only: Maji_Iki 0.551 runtime semantics in part_rig are owned by the 0.551 adaptation lane commissioned 2026-12-20. Not duplicated here.",
+            "Reference only: Maji_Iki 0.551 runtime semantics in part_rig, addressed by the 0.551 adaptation landing (torogao d2038c3, 2026-12-20; 154/173 comprehension entries adapted, incl. the part_rig semantics corrections). Kept so the recurrence key stays addressable; not duplicated here.",
+        )
+        .addressed(
+            "torogao d2038c3 (0.551 adaptation landing, 2026-12-20)",
+        ),
+        BlockerRecord::new(
+            "BB-S5",
+            "loop grill 2026-12-20 (iteration 1)",
+            BlockerClass::Premise,
+            BacklogDisposition::Reference,
+            "skills|premise|primo-registry-copy-stale",
+            "Reference only: the primo copy of the skill-trust registry (primo ~/.local/share/skills/fleet-skill-trust-record/registry.json) holds 663 skills (next_id SK-664, updated 2026-12-20T21:13:33Z), 20 behind the hatch registry of record (683 skills, updated 2026-12-21T05:16:37Z). The five pixel skill trees were synced to primo by the gauge-adoption act; the registry file was not. Owned by the skill programme's sync discipline; anything resolving skills primo-side reads the stale registry until it is synced.",
         ),
     ]
 }

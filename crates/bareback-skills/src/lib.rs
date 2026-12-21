@@ -1,8 +1,13 @@
 //! Bareback skills layer: skills over MCP (gunsmith, SEP-2640) with
 //! per-run pins. A skill is identified by (server identity, URI) and
-//! pinned by name + version + per-file SHA-256 digests in
-//! `sha256:{hex}` form. Fetched bodies are digest-verified before use;
-//! a fallback to another source is recorded in the run, never silent.
+//! pinned by name + per-file SHA-256 digests in `sha256:{hex}` form;
+//! a version is pinned (and verified) only when the serving surface
+//! reports one. Production fact (loop grill, 2026-12-20): estate
+//! skill frontmatter — which SEP-2640 manifest entries carry
+//! verbatim — has no version field, and neither does the skill-trust
+//! registry of record, so the production pin shape is name +
+//! digests. Fetched bodies are digest-verified before use; a
+//! fallback to another source is recorded in the run, never silent.
 
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -12,7 +17,9 @@ use std::collections::BTreeMap;
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SkillPin {
     pub name: String,
-    pub version: String,
+    /// Pinned only when the serving surface reports versions;
+    /// `None` is the production shape today (see crate docs).
+    pub version: Option<String>,
     /// File path → expected digest, `sha256:{hex}`.
     pub file_digests: BTreeMap<String, String>,
 }
@@ -23,7 +30,9 @@ pub struct FetchedSkill {
     pub server_id: String,
     pub uri: String,
     pub name: String,
-    pub version: String,
+    /// As reported by the source; `None` when the served manifest
+    /// carries no version (the estate's current frontmatter shape).
+    pub version: Option<String>,
     pub files: BTreeMap<String, Vec<u8>>,
 }
 
@@ -165,12 +174,24 @@ fn verify(fetched: &FetchedSkill, pin: &SkillPin) -> Result<(), SkillError> {
             observed: fetched.name.clone(),
         });
     }
-    if fetched.version != pin.version {
-        return Err(SkillError::PinMismatch {
-            field: "version".to_owned(),
-            pinned: pin.version.clone(),
-            observed: fetched.version.clone(),
-        });
+    if let Some(pinned) = &pin.version {
+        match &fetched.version {
+            Some(observed) if observed == pinned => {}
+            Some(observed) => {
+                return Err(SkillError::PinMismatch {
+                    field: "version".to_owned(),
+                    pinned: pinned.clone(),
+                    observed: observed.clone(),
+                });
+            }
+            None => {
+                return Err(SkillError::PinMismatch {
+                    field: "version".to_owned(),
+                    pinned: pinned.clone(),
+                    observed: "none reported".to_owned(),
+                });
+            }
+        }
     }
     for (file, pinned_digest) in &pin.file_digests {
         let bytes = fetched

@@ -23,9 +23,11 @@ the workflow contract around them.
   digest logging, refusal-class routing, a driver-enforced ban on
   byte-identical retries, and the fleet's 30 s synchronous ceiling
   (longer work returns a brokered/Tasks handle, never a blocking call).
-- `bareback-skills` — skills-over-MCP pins (name + version + per-file
-  SHA-256 digests) resolved through a gunsmith SEP-2640 source, with any
-  fallback recorded in the run.
+- `bareback-skills` — skills-over-MCP pins (name + per-file SHA-256
+  digests; a version is pinned and verified only when the serving
+  surface reports one — estate frontmatter carries none today)
+  resolved through a gunsmith SEP-2640 source, with any fallback
+  recorded in the run.
 - `bareback-sched` — the stage DAG, parallel sync/async agent fan-out,
   and the broker client: heavy compute is submitted only as discrete
   brokered jobs with bounded attempts; the broker slot is never held
@@ -75,12 +77,20 @@ CLEARED of record with established-adult casts.
 ## Seeded blocker backlog
 
 The capability evaluation's gap register seeds the improvement loop's
-first backlog (see `bareback-core`'s backlog module): S-1 (the landing
-queue — ~20 gated rungs exist only on unpushed branches; the
-availability gate is the mechanical cure at plan time) and S-4 (the
-rpyc Py2-era refusal class) are active blockers; S-2/S-3 (Maji_Iki
-critical-path items) are carried as references to the lanes that own
-them, not duplicated.
+backlog (see `bareback-core`'s backlog module): S-1 (the landing
+queue — 20 gated rungs exist only on unpushed branches, probed by
+name against the deployed 0.9.12 card; the availability gate is the
+mechanical cure at plan time) and S-4 (the rpyc Py2-era refusal
+class) are active blockers. The Maji_Iki references have moved:
+S-3's blocker was addressed by the 0.551 adaptation landing
+(torogao `d2038c3`, 2026-12-20), and S-2's title-level need was met
+by the Maji lanes (its general rung remains branch-only, under
+S-1). S-5 — a stale primo copy of the skill-trust registry, found
+by the loop's own grill — is carried as a reference to the skill
+programme's sync discipline. The loop's record lives in the design
+seat (hatch `~/workspace/re-harness-20261220/LOOP-RECORD.md`);
+census subclass conventions and rung availability live in
+`docs/rung-table.md`.
 
 ## Gates
 

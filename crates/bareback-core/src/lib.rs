@@ -163,14 +163,33 @@ impl ArtefactClass {
 
     #[must_use]
     pub fn is_sex_content_class(&self) -> bool {
-        !matches!(
-            self,
+        match self {
             ArtefactClass::Code
-                | ArtefactClass::Data
-                | ArtefactClass::Assets
-                | ArtefactClass::RuntimeSemantics
-                | ArtefactClass::Custom(_)
-        )
+            | ArtefactClass::Data
+            | ArtefactClass::Assets
+            | ArtefactClass::RuntimeSemantics => false,
+            ArtefactClass::Custom(name) => {
+                // A subclass named after a named sex-content class
+                // (equal, or `<name>.` / `<name>_` prefixed) inherits
+                // that class's hand-off discipline: taxonomy-derived
+                // subclasses do not escape it by being `Custom`.
+                // (Loop iteration 1, 2026-12-20.)
+                ArtefactClass::MANDATORY.iter().any(|parent| {
+                    let parent_name = parent.name();
+                    !matches!(
+                        parent,
+                        ArtefactClass::Code
+                            | ArtefactClass::Data
+                            | ArtefactClass::Assets
+                            | ArtefactClass::RuntimeSemantics
+                            | ArtefactClass::Custom(_)
+                    ) && (name == &parent_name
+                        || name.starts_with(&format!("{parent_name}."))
+                        || name.starts_with(&format!("{parent_name}_")))
+                })
+            }
+            _ => true,
+        }
     }
 
     /// Whether this class is one of the named mechanics sub-classes.
