@@ -2,9 +2,10 @@
 //! output, `--json` on every verb for the machine surface.
 
 use bareback_core::backlog::seeded_backlog;
+use bareback_core::character::{CharacterRun, CharacterSubject};
 use bareback_core::{Clearance, Run};
 use bareback_mcp::{ServerCard, ToolManifest};
-use bareback_store::{EventLog, RunEvent};
+use bareback_store::{CharacterRunEvent, EventLog, RunEvent};
 use std::process::ExitCode;
 
 fn main() -> ExitCode {
@@ -63,6 +64,34 @@ fn run(args: &[&str], json: bool) -> Result<String, String> {
             }
             Ok(run.report())
         }
+        ["new-character-run", store, id, name] => {
+            let mut log = EventLog::open(store).map_err(|e| e.to_string())?;
+            let run = CharacterRun::new(
+                *id,
+                *name,
+                CharacterSubject::MeshRigPackage {
+                    package: "unset".to_owned(),
+                },
+                Clearance::Cleared,
+                "sha256:unset",
+            );
+            log.append(RunEvent::Character(CharacterRunEvent::Created {
+                run: Box::new(run.clone()),
+            }))
+            .map_err(|e| e.to_string())?;
+            if json {
+                return serde_json::to_string_pretty(&run).map_err(|e| e.to_string());
+            }
+            Ok(run.report())
+        }
+        ["character-report", store, id] => {
+            let log = EventLog::open(store).map_err(|e| e.to_string())?;
+            let run = log.replay_character(id).map_err(|e| e.to_string())?;
+            if json {
+                return serde_json::to_string_pretty(&run).map_err(|e| e.to_string());
+            }
+            Ok(run.report())
+        }
         ["manifest-check", card_path, ..] => {
             let text = std::fs::read_to_string(card_path).map_err(|e| e.to_string())?;
             let card: ServerCard = serde_json::from_str(&text).map_err(|e| e.to_string())?;
@@ -87,7 +116,7 @@ fn run(args: &[&str], json: bool) -> Result<String, String> {
             }
         }
         _ => Err(
-            "usage: bareback [--json] <backlog | new-run <store> <id> <title> | report <store> <id> | manifest-check <card.json> [rung ...]>"
+            "usage: bareback [--json] <backlog | new-run <store> <id> <title> | report <store> <id> | new-character-run <store> <id> <name> | character-report <store> <id> | manifest-check <card.json> [rung ...]>"
                 .to_owned(),
         ),
     }

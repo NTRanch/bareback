@@ -6,6 +6,7 @@
 //! tampered or truncated log fails loudly instead of replaying into a
 //! plausible-looking state.
 
+use bareback_core::character::{AnimEvidence, CharacterCensus, CharacterRun};
 use bareback_core::{Census, PlayEvidence, Run, RunState, Stage};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -49,6 +50,8 @@ pub enum RunEvent {
     Aborted {
         run_id: String,
     },
+    /// A character-creation profile event (bareback-core::character).
+    Character(CharacterRunEvent),
 }
 
 impl RunEvent {
@@ -63,6 +66,62 @@ impl RunEvent {
             | RunEvent::PlayEvidenceRecorded { run_id, .. }
             | RunEvent::Closed { run_id }
             | RunEvent::Aborted { run_id } => run_id,
+            RunEvent::Character(e) => e.run_id(),
+        }
+    }
+}
+
+/// A state-changing fact about a character run. Replay applies
+/// these in order; stage advances recorded here were produced by
+/// `bareback-core::character`'s gates at append time (the store
+/// records, the core decides).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CharacterRunEvent {
+    Created {
+        run: Box<CharacterRun>,
+    },
+    CensusReplaced {
+        run_id: String,
+        census: CharacterCensus,
+    },
+    StageAdvanced {
+        run_id: String,
+        from: Stage,
+        to: Stage,
+    },
+    Blocked {
+        run_id: String,
+        blocker_id: String,
+    },
+    GateFailed {
+        run_id: String,
+        stage: Stage,
+    },
+    AnimEvidenceRecorded {
+        run_id: String,
+        evidence: AnimEvidence,
+    },
+    Closed {
+        run_id: String,
+    },
+    Aborted {
+        run_id: String,
+    },
+}
+
+impl CharacterRunEvent {
+    #[must_use]
+    pub fn run_id(&self) -> &str {
+        match self {
+            CharacterRunEvent::Created { run } => &run.id,
+            CharacterRunEvent::CensusReplaced { run_id, .. }
+            | CharacterRunEvent::StageAdvanced { run_id, .. }
+            | CharacterRunEvent::Blocked { run_id, .. }
+            | CharacterRunEvent::GateFailed { run_id, .. }
+            | CharacterRunEvent::AnimEvidenceRecorded { run_id, .. }
+            | CharacterRunEvent::Closed { run_id }
+            | CharacterRunEvent::Aborted { run_id } => run_id,
         }
     }
 }
@@ -247,6 +306,7 @@ impl EventLog {
                     })?;
                     r.state = RunState::Aborted;
                 }
+                RunEvent::Character(_) => {}
             }
         }
         run.ok_or_else(|| StoreError::UnknownRun {
@@ -259,6 +319,99 @@ impl EventLog {
     /// crash never leaves a half-written snapshot.
     pub fn write_snapshot(&self, run_id: &str, snapshot_path: impl AsRef<Path>) -> Result<PathBuf> {
         let run = self.replay(run_id)?;
+        let target = snapshot_path.as_ref().to_path_buf();
+        let tmp = target.with_extension("json.tmp");
+        let mut file = fs::File::create(&tmp)?;
+        file.write_all(serde_json::to_string_pretty(&run)?.as_bytes())?;
+        file.sync_all()?;
+        fs::rename(&tmp, &target)?;
+        Ok(target)
+    }
+
+    /// Replay every character event for `run_id`, rebuilding the
+    /// character run deterministically. Game events are ignored.
+    pub fn replay_character(&self, run_id: &str) -> Result<CharacterRun> {
+        let mut run: Option<CharacterRun> = None;
+        for record in &self.records {
+            let RunEvent::Character(event) = &record.event else {
+                continue;
+            };
+            if event.run_id() != run_id {
+                continue;
+            }
+            match event {
+                CharacterRunEvent::Created { run: created } => {
+                    run = Some((**created).clone());
+                }
+                CharacterRunEvent::CensusReplaced { census, .. } => {
+                    let r = run.as_mut().ok_or_else(|| StoreError::OutOfOrder {
+                        detail: "character census replaced before creation".to_owned(),
+                    })?;
+                    r.census = census.clone();
+                }
+                CharacterRunEvent::StageAdvanced { from, to, .. } => {
+                    let r = run.as_mut().ok_or_else(|| StoreError::OutOfOrder {
+                        detail: "character stage advanced before creation".to_owned(),
+                    })?;
+                    if r.stage != *from || to != &from.next().unwrap_or(*from) {
+                        return Err(StoreError::OutOfOrder {
+                            detail: format!(
+                                "character stage jump {from} -> {to} at run stage {}",
+                                r.stage
+                            ),
+                        });
+                    }
+                    r.stage = *to;
+                    r.state = RunState::Running;
+                }
+                CharacterRunEvent::Blocked { blocker_id, .. } => {
+                    let r = run.as_mut().ok_or_else(|| StoreError::OutOfOrder {
+                        detail: "character blocked before creation".to_owned(),
+                    })?;
+                    r.state = RunState::Blocked {
+                        blocker_id: blocker_id.clone(),
+                    };
+                }
+                CharacterRunEvent::GateFailed { stage, .. } => {
+                    let r = run.as_mut().ok_or_else(|| StoreError::OutOfOrder {
+                        detail: "character gate failed before creation".to_owned(),
+                    })?;
+                    r.state = RunState::GateFailed { stage: *stage };
+                }
+                CharacterRunEvent::AnimEvidenceRecorded { evidence, .. } => {
+                    let r = run.as_mut().ok_or_else(|| StoreError::OutOfOrder {
+                        detail: "animation evidence before creation".to_owned(),
+                    })?;
+                    r.anim_evidence = Some(evidence.clone());
+                }
+                CharacterRunEvent::Closed { .. } => {
+                    let r = run.as_mut().ok_or_else(|| StoreError::OutOfOrder {
+                        detail: "character closed before creation".to_owned(),
+                    })?;
+                    r.state = RunState::Closed;
+                }
+                CharacterRunEvent::Aborted { .. } => {
+                    let r = run.as_mut().ok_or_else(|| StoreError::OutOfOrder {
+                        detail: "character aborted before creation".to_owned(),
+                    })?;
+                    r.state = RunState::Aborted;
+                }
+            }
+        }
+        run.ok_or_else(|| StoreError::UnknownRun {
+            run_id: run_id.to_owned(),
+        })
+    }
+
+    /// Write an atomic snapshot of the replayed character state,
+    /// with the same temp-file + rename discipline as
+    /// [`EventLog::write_snapshot`].
+    pub fn write_character_snapshot(
+        &self,
+        run_id: &str,
+        snapshot_path: impl AsRef<Path>,
+    ) -> Result<PathBuf> {
+        let run = self.replay_character(run_id)?;
         let target = snapshot_path.as_ref().to_path_buf();
         let tmp = target.with_extension("json.tmp");
         let mut file = fs::File::create(&tmp)?;
