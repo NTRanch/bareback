@@ -1,0 +1,18 @@
+[package]
+name = "bareback-cli"
+edition.workspace = true
+license.workspace = true
+version.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha2 = { workspace = true }
+bareback-core = { path = "../bareback-core" }
+bareback-store = { path = "../bareback-store" }
+bareback-mcp = { path = "../bareback-mcp" }
+
+[[bin]]
+name = "bareback"
+path = "src/main.rs"
