@@ -64,6 +64,17 @@ the workflow contract around them.
   outcome (`StageAdvanced` / `GateFailed` / `Closed`) — the stage
   lifecycle is driven through the CLI, not only from tests (grill
   cure, 2026-12-21).
+- The **intake gate** (`bareback-core::intake`) — the ntranch rule
+  pack folded in from the dissolved pratique server (2026-12-21):
+  six enforce-mode checks (cast law, owner name rule, blocklist,
+  lane stamp, two-model canon, license record) over text and asset
+  subjects, decided by a pure `decide()` port of pratique's engine.
+  Pack data is embedded from `crates/bareback-core/pack/ntranch/`,
+  byte-identical to the pack's last installed home, with per-file
+  SHA-256 provenance; the pack's 2026-12-09 audit log is preserved
+  there as its record. CLI verbs: `check-text <lane> <kind> <text …>`
+  and `check-asset <lane> <asset|upload> <stamp|-> <character|->`
+  `<family|-> [model …]` (deny exits 1, naming the reason codes).
 
 ## NSFW content classes are first-class
 

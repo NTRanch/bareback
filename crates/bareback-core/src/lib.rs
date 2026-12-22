@@ -13,6 +13,7 @@ use std::fmt;
 
 pub mod backlog;
 pub mod character;
+pub mod intake;
 
 /// Workflow stages, in fixed order.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
